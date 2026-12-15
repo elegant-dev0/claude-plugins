@@ -76,7 +76,7 @@ def main():
 
     pr = None
     if not offline and branch:
-        out = run(['gh', 'pr', 'view', '--json', 'number,title,baseRefName,url,isDraft'])
+        out = run(['gh', 'pr', 'view', '--json', 'number,title,baseRefName,url,isDraft,headRefOid'])
         if out:
             pr = json.loads(out)
     if base_ref is None:
@@ -159,7 +159,7 @@ def main():
 
     print(json.dumps({
         'repo': repo, 'github': match.github, 'profile': (match.profile or {}).get('name'), 'repoRoot': root, 'branch': branch, 'head': head, 'baseRef': base_ref, 'base': base,
-        'pr': pr, 'mode': mode, 'scope': 'working-tree' if working_tree else 'committed', 'diffCmd': diff_cmd,
+        'pr': pr, 'headOnPr': bool(pr and pr.get('headRefOid') == head), 'mode': mode, 'scope': 'working-tree' if working_tree else 'committed', 'diffCmd': diff_cmd,
         'uncommitted': {'modified': modified, 'untracked': untracked},
         'size': {'lines': lines, 'class': size}, 'signals': signals, 'files': files,
         'commits': (git('log', '--format=%h %s', f'{base}..{head}', check=False) or '').splitlines(),

@@ -9,6 +9,18 @@
             "if": "Bash(gh pr create *)",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/preflight/scripts/pr_gate.py\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(git push *)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/preflight/scripts/pr_gate.py\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(git -C *)",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/preflight/scripts/pr_gate.py\"",
+            "timeout": 30
           }
         ]
       }

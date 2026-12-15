@@ -29,14 +29,36 @@ Every check ends the same way: if it finds something, name the trigger and the c
    - step order: filter before slice, and every input in a hash;
    - traps: `slice(-0)`, `$&` in `replace`, PostgREST `max-rows`, NULL ordering, `ORDER BY` ties.
    - Check library behaviour in the installed source in `node_modules`. If only a run would settle it, report it as suspected; its verifier runs the probe.
+   - **Row caps. Fill in the table.** An API that caps rows returns a short list with no error: PostgREST's `max-rows` (1,000 on a default Supabase project), a provider's page size. For each new list read, write one row: the query, then what bounds its size (one record's children, a fixed window, `.range()` paging, a count checked against the cap), or "none". A total, an export, a "nothing left" check or a delete-all built on a read with "none" is wrong once the table grows, not only slow. Return the rows under `coverage`. This check used to sit under performance, which looks at hot paths only; in one week of one repo, 4 capped reads reached review without it.
 8. **Error and timeout paths.** No `catch` swallows errors it wasn't written for, and cleanup doesn't hide the original error. Cancellation propagates. Outbound work has a deadline and a retry limit.
    - **Ignored errors.** A result shaped `{ data, error }` (Supabase, PostgREST, many SDKs) checks `error` before it uses `data`, and before a fallback that would hide it (a default time zone, an empty list). A failed read is not "no rows".
    - **Missing values.** For each new read of something that can be absent, name what happens when it is: a header, an env var, a CLI argument, a callback's argument, an optional row, a lookup by a key that came from input (`CONFIGS[arg]`, `map.get(id)`). It fails loudly with a clear message, or takes a stated default. It never reaches a property access on `undefined` or a silent `"undefined"` in a URL. From 2026-10-30 to 11-21, 8 misses in five repos were this, in API, CLI and UI code alike.
+   - **Storage that throws.** `localStorage` and `sessionStorage` throw when storage is blocked or full, and `JSON.parse` throws on a value an older build or another tab wrote. A read falls back to a default, and a failed write never breaks the action it was saving for.
+   - **A failed load or switch keeps the old state.** When loading another org, record, page or filter fails, the screen keeps what it showed and says the load failed. It never shows an empty list that reads as "nothing here", and never pairs the new scope's header with the old scope's rows.
+   - In one week of one repo, 10 accepted findings the review missed were failure paths like these, 3 of them browser storage.
 9. **UI states.**
    - States: empty account, loading, failed lookup, null, zero items, narrow width. Each shows a true sentence and a way forward.
    - Interaction: rows work by keyboard, nothing is tooltip-only, focus moves into what opens, reduced motion is respected.
+   - Colour: a changed colour token, or a new pair of text and background, keeps 4.5:1 contrast for text, and 3:1 for large text, field borders, focus rings and icons that carry meaning, in every theme. Compute it from the token values and the surface it sits on. Report one you can't compute as suspected.
    - Keys: Enter in a text field never starts a costly or irreversible action (a payment, a send, a delete) unless that is the form's only button. Enter and other key handlers ignore IME composition (`event.nativeEvent.isComposing`). A key that removes something (Backspace on a chip) goes through the same guard as the click.
    - Pending work: while a save or delete is in flight, every way out (Cancel, Escape, a click outside, back, closing the sheet) is disabled or still lands the result safely, and a second submit can't start. **Fill in the table:** for each new dialog, sheet or form with an async action, write one row per way out, naming what it does while the action runs. Return the rows under `coverage`. This was missed 3 times before the check was added as a one-line rule, and 5 more times in two repos after.
+10. **Overlapping actions. Fill in the table.** For each user action the change adds or changes (a save, send, move, delete, undo or reorder, or a switch of org, record or week), list what else can happen before it finishes. Write one row per pair: the action, the action that overlaps it, and the line that keeps them apart, or "none". The overlapping action can be:
+   - the same action again: a double click, a retry, a held key;
+   - its reverse (undo, delete, move back), or another edit of the same row;
+   - a live update, or a refetch that started before the action and lands after it;
+   - the same user in another tab, or another user;
+   - leaving: a switch of org or record, sign-out, closing the view.
+
+   What keeps them apart is a request id that drops a stale response, a lock or queue, a version or `updated_at` check in the write, or a disabled control. Every "none" a real caller can reach is a candidate. Return the rows under `coverage`. In one week of one repo, 27 of the 103 accepted findings the review missed were overlapping actions, 13 of them Major: a refetch that began before a save and overwrote it, an undo that ran against a second move, a list from the previous project applied after a switch.
+11. **Converters. Fill in the table.** For each function that turns text or markup into another form (Markdown to HTML, an editor document to plain text or back, a mention or tag parser, a paste handler, a prompt or CSV builder), write one row per input shape, with what the function returns for it:
+   - empty, whitespace only, one character, the syntax character alone;
+   - marks nested, adjacent, or crossing a node boundary; a mention or link at the very start or end;
+   - a code block or escaped text that holds the syntax;
+   - line breaks (`\n`, `\r\n`, a hard break, an empty paragraph), and lists nested or empty;
+   - non-ASCII text and emoji, where `.length` and slicing can split a character;
+   - the round trip: converting the output back gives the input.
+
+   Report each shape that loses, duplicates, reorders or wrongly escapes content. Return the rows under `coverage`. In one week of one repo, 11 accepted findings the review missed were converter shapes.
 
 ## L2: Contracts and integration
 
@@ -118,12 +140,15 @@ Run in depth when `signals.security`, `signals.data`, `ci` or `dependencies` is 
 
 Without a path it is at most a Minor note. Authenticated paths are **not** exempt: a cross-org read or write by a signed-in member is the most important class here.
 
+Write the claim as who gets hurt and what they lose ("the next person to sign in on that browser sees the last user's timesheets"), not as a property of the code ("the response is cacheable"). Once, the same bug was declined when stated as a property, and fixed when another reviewer named the person who would see the data.
+
 1. **Entry points and authorization.** List every new or changed entry point: route, Server Action, API endpoint, MCP tool, webhook, RPC, CLI command. For each, check:
    - authentication, then authorization (role, org membership), before any side effect;
    - every query scoped to the org: RLS for user clients, an explicit `organization_id` for service-role clients;
    - IDs from the client or the model are never identity;
    - an IDOR by guessing another org's slug or UUID fails.
    - A route exempted from the auth middleware authenticates in its own handler.
+   - **Fail closed.** A check that can throw before it reaches its deny branch (a parse, a lookup, a fetch, a missing env var) denies on the throw. Name the line that runs when it throws: a `catch` that logs and goes on, a `catch` that returns the allow value, or an error handler that calls `next()` lets the request through.
 2. **RLS and grants.**
    - New tables have RLS, and policies for each operation they need.
    - UPDATE policies can't re-parent a row.
@@ -152,6 +177,13 @@ Without a path it is at most a Minor note. Authenticated paths are **not** exemp
    - Audit advisories reachable from the changed code (the scanner runs `bun audit` in bun repos; elsewhere, run the package manager's audit).
    - Workflows: `pull_request_target`, expression injection, broad `permissions`, secrets in logs.
    - Verify scanner hits here.
+8. **Caches that outlive the user.** Data cached for one signed-in user must not reach the next one on the same browser, or another user on the same server:
+   - Client caches (SWR, React Query, Apollo) key on every input the server used to choose the data, the user and org included, and are cleared on sign-out.
+   - `localStorage` and `sessionStorage` entries that hold a user's data are keyed by user, or cleared on sign-out.
+   - A response or redirect that depends on the session cookie sends `Cache-Control: private, no-store`, or `private` with `Vary: Cookie`: `private` alone still lets the browser reuse it for the next user. A redirect that depends on who is signed in is never a 301 and never carries `max-age`.
+   - A server cache (a framework data cache, a module-level map, a CDN) keys on the user or org whenever the data depends on them.
+
+   In one week of one repo, 3 of the 4 accepted security findings the review missed were this or fail-open: two caches keyed without the user, and a check that let the request through when its lookup threw.
 
 ## L7: Performance (hot paths only)
 
@@ -159,7 +191,7 @@ First name how often the path runs: per request, per turn, per audio frame or pe
 
 1. **Database.**
    - N+1 queries (a query inside a loop or `map`).
-   - Unpaged reads of growing tables (PostgREST `max-rows` caps silently).
+   - Unpaged reads of growing tables, for speed. A read that returns wrong results at a row cap is L1.7's row-cap check.
    - No index for a new filter, order or join column (check the schema).
    - `select('*')` of wide jsonb columns in list views.
    - Counts on large tables per render.

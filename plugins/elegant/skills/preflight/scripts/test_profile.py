@@ -72,10 +72,10 @@ def main():
     os.environ['PREFLIGHT_PROFILES'] = BUNDLED
 
     common = os.path.join(T, 'common')
-    os.makedirs(os.path.join(common, 'subcore-review'))
-    open(os.path.join(common, 'subcore-review', 'b.json'), 'w').write('{}')
+    os.makedirs(os.path.join(common, 'preflight'))
+    open(os.path.join(common, 'preflight', 'b.json'), 'w').write('{}')
     checks += [
-        ('state: an old file is still found', prof.state_file(common, 'b').endswith('subcore-review/b.json')),
+        ('state: an existing file is found', prof.state_file(common, 'b').endswith('preflight/b.json')),
         ('state: a new one goes in the preflight folder', prof.state_file(common, 'new').endswith('preflight/new.json')),
     ]
     failed = 0

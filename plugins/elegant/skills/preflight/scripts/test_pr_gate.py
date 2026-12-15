@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for pr_gate.py. Builds fake repos in a temp folder; touches no real repo.
+"""Tests for pr_gate.py. Builds fake repos in a temp folder; touches no real repo, and puts a fake `gh` first
+on PATH, so no test reaches the network.
 
 Usage: python3 test_pr_gate.py [path/to/pr_gate.py]
 """
@@ -10,6 +11,15 @@ GATE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(HERE,
 PY = sys.executable
 os.environ['PREFLIGHT_PROFILES'] = os.path.join(os.path.dirname(HERE), 'profiles')  # bundled only: the example gates acme/*
 T = os.path.join(tempfile.mkdtemp(prefix='pr-gate-test-'), 'w')
+BIN = os.path.join(os.path.dirname(T), 'bin')
+FAKE_GH = f'''#!{PY}
+import os, sys
+if os.environ.get('FAKE_GH_FAIL'):
+    sys.stderr.write('fake gh: offline\\n'); sys.exit(1)
+if sys.argv[1:3] == ['pr', 'list']:
+    print(os.environ.get('FAKE_GH_PRS', '[]')); sys.exit(0)
+sys.stderr.write('fake gh: unexpected call\\n'); sys.exit(1)
+'''
 
 
 def sh(*args, cwd=None):
@@ -34,10 +44,14 @@ def setup():
     g(app, 'commit', '-q', '--allow-empty', '-m', 'two')
     g(app, 'branch', 'claude/other-branch')
     os.makedirs(os.path.join(T, 'notgit'))
+    os.makedirs(BIN, exist_ok=True)
+    with open(os.path.join(BIN, 'gh'), 'w') as f:
+        f.write(FAKE_GH)
+    os.chmod(os.path.join(BIN, 'gh'), 0o755)
     return app, other
 
 
-def state(repo, key, last=None, raw=None, folder='subcore-review'):
+def state(repo, key, last=None, raw=None, folder='preflight'):
     d = os.path.join(sh('git', 'rev-parse', '--path-format=absolute', '--git-common-dir', cwd=repo), folder)
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, f'{key}.json')
@@ -49,9 +63,17 @@ def state(repo, key, last=None, raw=None, folder='subcore-review'):
         f.write(raw if raw is not None else json.dumps({'lastReviewed': last}))
 
 
-def run(cwd, command, env=None, raw_input=None):
+def run(cwd, command, env=None, raw_input=None, prs=None):
+    """prs: the JSON the fake `gh pr list` prints ('[]' by default), or 'fail' to make gh fail."""
     inp = raw_input if raw_input is not None else json.dumps(
         {'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'cwd': cwd, 'tool_input': {'command': command}})
+    if env is None:
+        env = dict(os.environ, PATH=BIN + os.pathsep + os.environ.get('PATH', ''))
+        env.pop('FAKE_GH_FAIL', None)
+        if prs == 'fail':
+            env['FAKE_GH_FAIL'] = '1'
+        else:
+            env['FAKE_GH_PRS'] = prs or '[]'
     r = subprocess.run([PY, GATE], input=inp, capture_output=True, text=True, env=env)
     return r.returncode, (r.stderr + r.stdout).strip()
 
@@ -64,8 +86,11 @@ def main():
     key = 'claude_test-gate'
     cases = []
 
-    def case(name, expect_code, cwd, command, contains='', prep=None, env=None, raw_input=None):
-        cases.append((name, expect_code, cwd, command, contains, prep, env, raw_input))
+    def case(name, expect_code, cwd, command, contains='', prep=None, env=None, raw_input=None, prs=None):
+        cases.append((name, expect_code, cwd, command, contains, prep, env, raw_input, prs))
+
+    def pr_at(sha, cross=False):
+        return json.dumps([{'number': 7, 'headRefOid': sha, 'isCrossRepository': cross}])
 
     case('not a gh command', 0, app, 'ls -la')
     case('quoted text is not a command', 0, app, 'echo "gh pr create --title x"')
@@ -81,10 +106,10 @@ def main():
          prep=lambda: state(app, key, raw='{not json'))
     case('unknown last sha', 2, app, 'gh pr create --title x', 'is not in this repo',
          prep=lambda: state(app, key, 'deadbeefdeadbeef'))
-    case('skip prefix', 0, app, 'SUBCORE_REVIEW_SKIP=1 gh pr create --title x', 'gate skipped',
+    case('skip prefix', 0, app, 'PREFLIGHT_SKIP=1 gh pr create --title x', 'gate skipped',
          prep=lambda: state(app, key))
-    case('skip prefix after push', 0, app, 'git push -u origin x && SUBCORE_REVIEW_SKIP=1 gh pr create', 'gate skipped')
-    case('skip on another command does not count', 2, app, 'SUBCORE_REVIEW_SKIP=1 git push && gh pr create',
+    case('skip prefix after push', 0, app, 'git push -u origin x && PREFLIGHT_SKIP=1 gh pr create', 'gate skipped')
+    case('skip on another command does not count', 2, app, 'PREFLIGHT_SKIP=1 git push && gh pr create',
          'has not reviewed')
     case('cd into a gated repo', 2, other, f'cd {app} && gh pr create --title x', 'has not reviewed')
     case('cd into another repo', 0, app, f'cd {other} && gh pr create --title x')
@@ -96,7 +121,7 @@ def main():
     case('--repo another repo of a gated owner', 0, app, 'gh pr create -R acme/not-a-gated-repo')
     case('--head reviewed branch', 0, app, 'gh pr create --head claude/other-branch',
          prep=lambda: state(app, 'claude_other-branch', g(app, 'rev-parse', 'claude/other-branch')))
-    case('--head owner:branch form, unreviewed', 2, app, 'gh pr create -H fofiu:claude/other-branch', 'has not reviewed',
+    case('--head owner:branch form, unreviewed', 2, app, 'gh pr create -H someone:claude/other-branch', 'has not reviewed',
          prep=lambda: state(app, 'claude_other-branch'))
     case('--head missing branch', 2, app, 'gh pr create --head nope/nope', 'cannot find branch')
     case('gh by absolute path', 2, app, '/opt/homebrew/bin/gh pr create --title x', 'has not reviewed')
@@ -106,7 +131,7 @@ def main():
     case('double-quoted prose', 0, app, 'git commit -m "fix it; gh pr create next"')
     case('real command after quoted prose', 2, app, "echo 'gh pr create'; gh pr create --title x", 'has not reviewed')
     case('$( ) inside double quotes runs', 2, app, 'echo "$(gh pr create --title x)"', 'has not reviewed')
-    case('skip with a quoted value', 0, app, 'SUBCORE_REVIEW_SKIP="1" gh pr create', 'gate skipped')
+    case('skip with a quoted value', 0, app, 'PREFLIGHT_SKIP="1" gh pr create', 'gate skipped')
     case('the new skip name', 0, app, 'PREFLIGHT_SKIP=1 gh pr create --title x', 'gate skipped', prep=lambda: state(app, key))
     case('reviewed at head, new state folder', 0, app, 'gh pr create --title x',
          prep=lambda: (state(app, key), state(app, key, head, folder='preflight')))
@@ -120,14 +145,50 @@ def main():
     case('bad hook input', 1, app, '', 'could not read the hook input', raw_input='not json')
     case('gate error fails closed', 2, app, 'gh pr create --title x', 'gate itself failed',
          env={'PATH': '/nonexistent', 'HOME': os.environ.get('HOME', ''), 'PREFLIGHT_PROFILES': os.environ['PREFLIGHT_PROFILES']})
-    case('skip still works when the gate errors', 0, app, 'SUBCORE_REVIEW_SKIP=1 gh pr create', 'gate skipped',
+    case('skip still works when the gate errors', 0, app, 'PREFLIGHT_SKIP=1 gh pr create', 'gate skipped',
          env={'PATH': '/nonexistent', 'HOME': os.environ.get('HOME', ''), 'PREFLIGHT_PROFILES': os.environ['PREFLIGHT_PROFILES']})
 
+    # git push: held only when the branch has an open PR and the pushed commit is unreviewed.
+    other_tip = g(app, 'rev-parse', 'claude/other-branch')
+    unreviewed = lambda: (state(app, key), state(app, key, folder='preflight'))
+    case('push, no open PR', 0, app, 'git push -u origin claude/test-gate', prep=unreviewed)
+    case('push, open PR, unreviewed', 2, app, 'git push', 'has an open PR (#7)', prep=unreviewed, prs=pr_at(prev))
+    case('push, open PR, reviewed at head', 0, app, 'git push',
+         prep=lambda: (unreviewed(), state(app, key, head, folder='preflight')), prs=pr_at(prev))
+    case('push, open PR, an older review', 2, app, 'git push', f'last reviewed {prev[:7]}',
+         prep=lambda: state(app, key, prev, folder='preflight'), prs=pr_at(prev))
+    case('push, nothing new on the PR', 0, app, 'git push', prep=unreviewed, prs=pr_at(head))
+    case('push HEAD by refspec', 2, app, 'git push origin HEAD', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('push HEAD:branch', 2, app, 'git push origin HEAD:claude/test-gate', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('push with force and set-upstream flags', 2, app, 'git push -uf origin claude/test-gate', 'has an open PR',
+         prep=unreviewed, prs=pr_at(prev))
+    case('push another branch, reviewed', 0, app, 'git push origin claude/other-branch',
+         prep=lambda: state(app, 'claude_other-branch', other_tip, folder='preflight'), prs=pr_at(prev))
+    case('push another branch, unreviewed', 2, app, 'git push origin claude/other-branch', 'claude/other-branch has an open PR',
+         prep=lambda: (state(app, 'claude_other-branch'), state(app, 'claude_other-branch', folder='preflight')), prs=pr_at(prev))
+    case('git -C into a gated repo', 2, other, f'git -C {app} push', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('quoted git -C target', 2, other, f'git -C "{app}" push origin HEAD', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('cd then push', 2, other, f'cd {app} && git push', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('push after commit in one command', 2, app, 'git commit -qm "fix: x; then git push" && git push',
+         'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('push with a redirect', 2, app, 'git push 2>&1 | tail -3', 'has an open PR', prep=unreviewed, prs=pr_at(prev))
+    case('push from another owner\'s repo never asks gh', 0, other, 'git push origin main', prs='fail')
+    case('quoted git push is prose', 0, app, 'git commit -m "then git push"', prs='fail')
+    case('push --delete', 0, app, 'git push origin --delete claude/test-gate', prs='fail')
+    case('push a delete refspec', 0, app, 'git push origin :claude/test-gate', prs='fail')
+    case('push --dry-run', 0, app, 'git push -n', prs='fail')
+    case('push --tags', 0, app, 'git push --tags', prs='fail')
+    case('a fork\'s PR on the same branch name', 0, app, 'git push', prep=unreviewed, prs=pr_at(prev, cross=True))
+    case('skip the push', 0, app, 'PREFLIGHT_SKIP=1 git push', 'gate skipped for this push', prep=unreviewed, prs=pr_at(prev))
+    case('gh fails: the push is held', 2, app, 'git push', 'gate itself failed', prep=unreviewed, prs='fail')
+    case('push and PR in one command, both unreviewed', 2, app, 'git push -u origin claude/test-gate && gh pr create',
+         'Not opening this PR yet', prep=unreviewed)
+
     failed = 0
-    for name, code, cwd, command, contains, prep, env, raw_input in cases:
+    for name, code, cwd, command, contains, prep, env, raw_input, prs in cases:
         if prep:
             prep()
-        got, out = run(cwd, command, env=env, raw_input=raw_input)
+        got, out = run(cwd, command, env=env, raw_input=raw_input, prs=prs)
         ok = got == code and contains in out
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {name}: exit {got}" + ('' if ok else f' (want {code} with {contains!r}): {out[:200]}'))

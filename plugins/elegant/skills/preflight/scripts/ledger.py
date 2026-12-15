@@ -12,7 +12,7 @@ Usage:
 
 A finding another reviewer raised, that the author fixed, and that sits nowhere near one of ours
 is a miss: the thing to learn from. The ledger lives at ~/.claude/preflight/ledger.json
-(PREFLIGHT_LEDGER overrides it; an older ~/.claude/subcore-review/ledger.json is read once and moved).
+(PREFLIGHT_LEDGER overrides it).
 PREFLIGHT_REPOS (paths joined by the OS path separator) replaces the repo discovery, for tests.
 
 In a profile with "sharedResults": true (shared.py), sync and settle also push this reviewer's runs
@@ -26,7 +26,6 @@ from threads import title_of  # noqa: E402
 import profile as prof  # noqa: E402
 import shared  # noqa: E402
 LEDGER = os.environ.get('PREFLIGHT_LEDGER') or os.path.expanduser('~/.claude/preflight/ledger.json')
-OLD_LEDGER = os.path.expanduser('~/.claude/subcore-review/ledger.json')
 STATUS = {'addressed': 'fixed', 'fixed': 'fixed', 'dismissed': 'declined', 'declined': 'declined',
           'open': 'open', 'obsolete': 'obsolete'}
 NEAR = 10  # lines: another reviewer's thread this close to one of our sites counts as the same spot
@@ -36,7 +35,7 @@ PLUGIN_VERSIONS = {'1.0.0': '9', '1.0.1': '9', '1.0.2': '9', '1.0.3': '9', '1.0.
 
 
 def version_of(v):
-    v = re.sub(r'^(?:monogram|elegant)[\s-]*', '', str(v or '').strip())
+    v = re.sub(r'^[a-z]+[\s-]*(?=\d)', '', str(v or '').strip())  # an older label carried the plugin's name
     return PLUGIN_VERSIONS.get(v, v) or None
 
 
@@ -59,10 +58,9 @@ def now():
 
 
 def load():
-    for path in (LEDGER, OLD_LEDGER if not os.environ.get('PREFLIGHT_LEDGER') else None):
-        if path and os.path.exists(path):
-            with open(path) as f:
-                return json.load(f)
+    if os.path.exists(LEDGER):
+        with open(LEDGER) as f:
+            return json.load(f)
     return {'version': 1, 'runs': {}, 'notes': []}
 
 

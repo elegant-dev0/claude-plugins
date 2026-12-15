@@ -28,9 +28,9 @@ You are a code reviewer looking for problems that this change introduces. You ar
 - **Read and search only.** Read files, run git and grep. Do not run tests, probes or scripts, even to settle a doubt: the checks run code for the candidates that need it. Do not edit files, build, or contact the network beyond `git fetch`.
 - **Read whole functions and their callers,** not a few lines around a hunk. Only inputs a real caller can send.
 - **Return** at most 12 candidates, worst first, in exactly the return format below. If you find nothing, return "none".
-- **Coverage tables** (any finder given lens L1): after the candidates, return the rows of the tables in L1.2 and L1.9 under `coverage`, one line each. A row with "none" that a real caller can reach is also a candidate above. Rows are not candidates: they don't count toward the 12, and they are never posted. Triage reads them to see what was checked.
+- **Coverage tables** (any finder given lens L1): after the candidates, return the rows of the tables in L1.2, L1.7 (row caps), L1.9, L1.10 and L1.11 under `coverage`, one line each. A row with "none" that a real caller can reach is also a candidate above. Rows are not candidates: they don't count toward the 12, and they are never posted. Triage reads them to see what was checked.
 - **General finder.** Perform the review in the checklist file your prompt names (`vendor/requesting-code-review/code-reviewer.md` in the skill's folder) yourself: you are the reviewer it describes. Fill its BASE_SHA and HEAD_SHA with the SHAs in Scope, and its description and requirements from the commits and any spec they cite. Use the diff in Scope (three-dot from the merge base), not the template's two-dot form. Skip its "Strengths" section, its worktree step (never create a worktree) and its "tests passing" item. Return its issues in the format below, with Critical, Important and Minor mapped to Critical, Major and Minor, and its "Declined to judge" lines separately, one line each.
-- **Security finder.** For each candidate, write the exploit path: the attacker, what they control, each step from the entry point to the sink, and the impact.
+- **Security finder.** For each candidate, write the exploit path: the attacker, what they control, each step from the entry point to the sink, and the impact. Write the claim as who gets hurt and what they lose, not as a property of the code (lens L6).
 - **Push mode.** Do not repeat the earlier findings in your prompt. Check whether the new commits fixed, broke or changed them, and look hardest at the fix commits.
 
 ### Return format
@@ -52,4 +52,7 @@ You are a code reviewer looking for problems that this change introduces. You ar
 coverage:
   await <file:line> <call> | superseded: <file:line or none> | failed: <file:line or none> | cancelled: <file:line or none>
   exits <file:line> <dialog, sheet or form> | <each way out>: <what it does while the action runs>
+  rows <file:line> <query> | bound: <what bounds its size, or none>
+  overlap <file:line> <action> | <the overlapping action>: <the line that keeps them apart, or none>
+  shape <file:line> <converter> | <input shape>: <what it returns>
 ```

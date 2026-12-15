@@ -14,7 +14,7 @@ def fake_repo(root, folder, states):
     path = os.path.join(root, folder)
     os.makedirs(path)
     subprocess.run(['git', 'init', '-q', path], check=True)
-    sdir = os.path.join(path, '.git', 'subcore-review')
+    sdir = os.path.join(path, '.git', 'preflight')
     os.makedirs(sdir)
     for name, data in states.items():
         with open(os.path.join(sdir, name), 'w') as f:
@@ -66,12 +66,12 @@ def main():
     ]
 
     threads = {('acme/web', 172): [
-        thread('fp-fixed', 'lib/a.ts', 40, [('fofiu', 'finding'), ('fofiu', '✅ Addressed in 1234567')], resolved=True),
-        thread('fp-declined', 'lib/b.ts', 10, [('fofiu', 'finding'), ('fofiu', 'design.md allows a toast here')]),
+        thread('fp-fixed', 'lib/a.ts', 40, [('author', 'finding'), ('author', '✅ Addressed in 1234567')], resolved=True),
+        thread('fp-declined', 'lib/b.ts', 10, [('author', 'finding'), ('author', 'design.md allows a toast here')]),
         thread(None, 'lib/c.ts', 200, [('coderabbitai', 'Missing log. Return value hides the error.')], fixed=True),
         thread(None, 'lib/a.ts', 45, [('coderabbitai', 'Same voice issue.')], fixed=True),
-        thread(None, 'lib/d.ts', 5, [('gemini-code-assist', 'Style nit.'), ('fofiu', 'No: house style.')]),
-        thread(None, 'lib/e.ts', 7, [('fofiu', '1. posted before the marker'), ('fofiu', 'Addressed in 89abcde')], fixed=True),
+        thread(None, 'lib/d.ts', 5, [('gemini-code-assist', 'Style nit.'), ('author', 'No: house style.')]),
+        thread(None, 'lib/e.ts', 7, [('author', '1. posted before the marker'), ('author', 'Addressed in 89abcde')], fixed=True),
         thread(None, 'lib/f.ts', 3, [('coderabbitai', '**<picture><img src="x"></picture> Minor** · **Data Integrity & Integration** · **Quick win** <details><summary>Supported by static analysis</summary>**Script executed in the sandbox**</details> **Guard the empty list before reading it.** The loop')]),
     ]}
     prs = {'acme-web': {'number': 172, 'state': 'MERGED', 'url': 'u'}, 'acme-api': {'number': 9, 'state': 'OPEN', 'url': 'v'}}
@@ -104,7 +104,7 @@ def main():
         ('report groups by skill version', r['byVersion'].get('8', {}).get('misses') == 1),
         ('report counts settled PRs since the last note', r['settledSinceLastNote'] == 1),
         ('report marks the miss a check refuted', r['missesRefuted'] == 1 and 'a check refuted' in r['misses'][0]),
-        ('old version labels map to the skill VERSION', [L.version_of(v) for v in ('1.0.3', 'monogram 1.1.1', 'monogram-1.1.1', '11', None)]
+        ('old version labels map to the skill VERSION', [L.version_of(v) for v in ('1.0.3', 'oldname 1.1.1', 'oldname-1.1.1', '11', None)]
          == ['9', '11', '11', '11', None]),
         ('finder labels map to the finders they name', [L.finder_names(n) for n in ('Claims+Standards', 'Performance and quality',
          'Security and performance', 'Perf', 'General A', 'General-MCP', 'Contracts (app review)', 'Contracts/Design',

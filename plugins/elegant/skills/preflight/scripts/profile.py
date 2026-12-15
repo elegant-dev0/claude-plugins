@@ -6,7 +6,7 @@ PREFLIGHT_PROFILES (folders joined by the OS path separator) replaces both, for 
 
 A profile is a folder <profiles>/<name>/:
 - profile.json: its repos (GitHub slug, folder, generated paths), extra generated globs, signal
-  patterns, whether the PR gate holds `gh pr create` in its repos, and whether the team shares
+  patterns, whether the gate holds `gh pr create` and `git push` to an open PR in its repos, and whether the team shares
   review results through the profile's own repo ("sharedResults", see shared.py);
 - repos.md: notes per repo (guidance files, gates, mirrors), under "## <repo>" headings;
 - checks.md: extra checks per repo, the same way;
@@ -21,7 +21,7 @@ from collections import namedtuple
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_PROFILES = os.path.expanduser('~/.claude/preflight/profiles')
 BUNDLED_PROFILES = os.path.join(SKILL_DIR, 'profiles')
-STATE_DIRS = ('preflight', 'subcore-review')  # where reviews keep state in .git; the old name is still read
+STATE_DIRS = ('preflight',)  # where reviews keep state in .git
 
 DEFAULT_GENERATED = [r'(^|/)bun\.lockb?$', r'(^|/)package-lock\.json$', r'(^|/)pnpm-lock\.yaml$', r'(^|/)yarn\.lock$',
                      r'(^|/)(Cargo|poetry|Gemfile|composer)\.lock$', r'(^|/)go\.sum$', r'\.snap$', r'\.min\.(js|css)$',

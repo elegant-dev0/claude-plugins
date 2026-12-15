@@ -1,11 +1,11 @@
 ---
 name: preflight
-description: Code Preflight (Preflight for short), a local pre-push and pre-merge code review for any git repo. One review that covers bugs, error handling, edge cases and tests, plus what general reviewers miss — security, performance, the repo's own written rules, docs and contracts across sibling repos, migrations — and verifies every finding against the code before reporting it. A project profile adds that project's repos, checks and rules. Use inside a repo when the user asks to "review this branch", "review my changes", "pre-push review", "is this ready to merge", "re-review since the last push", "security review", or "review the spec" or ADR, "run Preflight" (the name its reviews carry on GitHub) or "run Code Preflight", "/subcore-review" (its old name), and when the user asks how the reviews are doing or to improve the review from its results. Not for replying to or resolving existing PR review comments.
+description: Code Preflight (Preflight for short), a local pre-push and pre-merge code review for any git repo. One review that covers bugs, error handling, edge cases and tests, plus what general reviewers miss — security, performance, the repo's own written rules, docs and contracts across sibling repos, migrations — and verifies every finding against the code before reporting it. A project profile adds that project's repos, checks and rules. Use inside a repo when the user asks to "review this branch", "review my changes", "pre-push review", "is this ready to merge", "re-review since the last push", "security review", or "review the spec" or ADR, "run Preflight" (the name its reviews carry on GitHub) or "run Code Preflight", and when the user asks how the reviews are doing or to improve the review from its results. Not for replying to or resolving existing PR review comments.
 ---
 
 # Code Preflight
 
-Built from 2,900 bot findings on 615 PRs of the Subcore repos and the author's reply to each, and from a blind benchmark of six review skills on nine of those PRs. Three rules come from that record:
+Built from 2,900 bot findings on 615 PRs across five repos and the author's reply to each, and from a blind benchmark of six review skills on nine of those PRs. Three rules come from that record:
 
 1. **Trigger and consequence, or no finding.** Say what the code does, the realistic sequence that breaks it, and what the user or the data ends up with.
 2. **Evidence a second reader can check.** Each finding carries the command or the lines that show it, plus the sibling code, doc line or rule that shows the intended behaviour.
@@ -132,7 +132,7 @@ Without the Agent tool (inside a subagent, for example), run the passes yourself
 
 Merge confirmed findings that one fix resolves into one finding, keeping every site. Assign each confirmed finding a Category and an Effort, then write the report in the format of `$SKILL_DIR/references/report-format.md`. If nothing survives, say so: an empty review is a valid result.
 
-**Post to the PR.** When `scope.pr` names an open PR, and the user hasn't said not to post, post the confirmed findings as one review. It and each of its threads start with `[✈️ Preflight]`:
+**Post to the PR.** When `scope.pr` names an open PR whose head is this commit (`scope.headOnPr`), and the user hasn't said not to post, post the confirmed findings as one review. It and each of its threads start with `[✈️ Preflight]`:
 
 ```bash
 python3 "$SKILL_DIR/scripts/post_review.py" --repo <scope.github> --pr <n> --head <head> --findings <file.json>
@@ -143,9 +143,10 @@ python3 "$SKILL_DIR/scripts/post_review.py" --repo <scope.github> --pr <n> --hea
 - **What it never does:** it never approves or blocks, never posts unverified or capped candidates, and never posts the same finding twice (each comment carries a fingerprint).
 - **Dry run:** use `--dry-run` when the user asks for one.
 - **Before the PR exists:** keep the report local. The first run after the PR is opened posts.
+- **Before a push** (`scope.pr` is set but `headOnPr` is false, usually because the gate held a push): GitHub can't take a thread on a commit it doesn't have. Keep the findings file. Fix what the user accepts, which needs another run before the push goes through, then push and post the last run's open findings with the same command. Thread replies that name a commit (Step 6) wait for the push too.
 - Say in one line that the review was posted, with its link.
 
-Save the state and the report as `state.md` describes. Save the state on every run, quick and empty reviews included: a hook (`scripts/pr_gate.py`) holds `gh pr create` in a gated profile's repos until the state's `lastReviewed` is the branch's latest commit. Then copy it into the ledger (Step 7): `python3 "$SKILL_DIR/scripts/ledger.py" sync`.
+Save the state and the report as `state.md` describes. Save the state on every run, quick and empty reviews included: a hook (`scripts/pr_gate.py`) holds `gh pr create`, and `git push` of a branch with an open PR, in a gated profile's repos until the state's `lastReviewed` is the commit they would send. So every fix commit pushed to a PR is reviewed; push mode reviews only the increment. Then copy it into the ledger (Step 7): `python3 "$SKILL_DIR/scripts/ledger.py" sync`.
 
 ## Step 6: Threads and learnings
 

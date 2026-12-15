@@ -43,7 +43,7 @@ def main():
     checks.append(('a reply is tagged once', T.tagged('✅ Addressed in abc1234') == '[✈️ Preflight] ✅ Addressed in abc1234'
                    and T.tagged('[✈️ Preflight] Fine.') == '[✈️ Preflight] Fine.'))
     checks.append(('a tagged fix reply still counts as fixed', bool(T.FIXED.search(T.tagged('✅ Addressed in abc1234')))))
-    checks.append(('an old subcore-review marker still counts as ours', T.MARK.search('x <!-- subcore-review:fp=a:b:c -->').group(1) == 'a:b:c'
+    checks.append(('an older marker name still counts as ours', T.MARK.search('x <!-- oldname:fp=a:b:c -->').group(1) == 'a:b:c'
                    and T.MARK.search('<!-- preflight:fp=d:e -->').group(1) == 'd:e'))
     # A real fingerprint is <repo>:<path>:<anchor>:<slug>, so it holds slashes, and the anchor may hold spaces or parentheses.
     fps = [f['fingerprint'] for f in data['findings']] + ['kit:packages/kit/src/run.ts:useRun():stale key']

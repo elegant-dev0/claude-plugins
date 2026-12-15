@@ -7,7 +7,7 @@ Usage:
   threads.py resolve --repo OWNER/NAME --pr N --thread THREAD_ID --reply TEXT [--dry-run]   # answer, then resolve
 
 Our threads carry a hidden marker `<!-- preflight:fp=<fingerprint> -->` in their first comment (older ones
-say `subcore-review:fp=`; both count as ours).
+carry another name before `:fp=`; they count as ours too).
 `list` prints JSON: id, isResolved, isOutdated, path, line, ours, fingerprint, fixedMark (a comment says
 "Addressed in" or "fixed in <sha>"), title, firstCommentId, and
 each comment's author, time and body (trimmed). Read-only except `reply` and `resolve` without --dry-run.
@@ -16,7 +16,7 @@ Every reply starts with TAG, as everything the skill posts does. Both refuse a t
 import json, re, subprocess, sys
 
 TAG = '[✈️ Preflight]'  # starts everything the skill posts
-MARK = re.compile(r'<!-- (?:preflight|subcore-review):fp=(.+?) -->')  # a fingerprint holds a path, so take all of it
+MARK = re.compile(r'<!-- [a-z][a-z-]*:fp=(.+?) -->')  # a fingerprint holds a path, so take all of it
 MARKER = '<!-- preflight:fp={} -->'
 FIXED = re.compile(r'addressed in|fixed in [0-9a-f]{7}', re.I)  # our resolve reply, and CodeRabbit's edit of its own comment
 QUERY = """

@@ -15,8 +15,6 @@ Or from a terminal: `claude plugin marketplace add elegant-dev0/claude-plugins`,
 
 To update later, run `claude plugin marketplace update elegant-labs` and then `claude plugin update elegant@elegant-labs`.
 
-From 1.1.0 to 1.4.0 the plugin was called `monogram`, in the `monogram-labs` marketplace. If you installed it under that name, run `claude plugin uninstall monogram@monogram-labs` and `claude plugin marketplace remove monogram-labs`, then the two install commands above. Your ledger, profiles and posted threads carry over.
-
 ## What you need on your machine
 
 - Claude Code, `git`, `python3` (standard library only), and `gh` logged in to GitHub.
