@@ -161,7 +161,7 @@ Save the state and the report as `state.md` describes. Save the state on every r
 **Learnings.** When a finding is declined with evidence and would come back (from any reviewer, in a thread, or by the user in chat):
 1. Propose one "Never flag" line for the repo's `REVIEW.md`: path glob, what not to flag, why, the date and the PR. Name its exception if it has one: a decline of an exotic case is not a decline of the whole class.
 2. Show the line, and add it to `REVIEW.md` in the current branch on a yes, so it lands with the PR.
-3. Every reviewer can read that file: this skill in Step 4, and CodeRabbit, where the repo uses it, through `knowledge_base.code_guidelines.filePatterns` in the repo's `.coderabbit.yaml` (its docs don't list `REVIEW.md` among the defaults). Check first whether the rule belongs in the repo's AGENTS.md or CLAUDE.md instead: anything an author needs before writing the code goes there.
+3. Every reviewer can read that file: this skill in Step 4, and CodeRabbit, where the repo uses it, which reads `REVIEW.md` and `AGENTS.md` by default (no `.coderabbit.yaml` entry needed). Check first whether the rule belongs in the repo's AGENTS.md or CLAUDE.md instead: anything an author needs before writing the code goes there.
 
 ## Step 7: Learn from outcomes
 
