@@ -69,6 +69,7 @@ General reviewers miss this most. In testing, two general review skills caught 1
    - Find the exception to each absolute ("always", "never", "every", "once", "guaranteed").
    - A timeout, a wait or a retry limit is a bound, not a guarantee: flag a sentence that says something is sure to happen within it.
    - Give a version-dependent claim its version boundary.
+   - A promise about an effect after an async handoff ("a deleted alert sends no email", "a cancelled job never runs") names its cutoff: the step after which the effect can still happen. Flag the sentence that promises more than the last check the code makes.
    - Every example (a code block, a JSON body, sample values, a fallback) gives the result the code gives for it. Trace it through the code.
    - A required order of steps (migration, then API, then console) is stated wherever a reader acts on it: migration notes, release notes, upgrade steps. Flag a place that leaves it out or says otherwise.
    - Docs' shell commands must run as written. Report one you doubt; its verifier runs it.
@@ -90,6 +91,7 @@ General reviewers miss this most. In testing, two general review skills caught 1
    - A composite key built by joining strings is collision-free. `${model}:${voice}` collides with a model named `x:y`, so use a separator the parts can't contain, or a structured key.
    - Slug ≠ UUID. Case-normalized joins. A fallback key is never exposed as an id.
 7. **External API limits.** A value sent to a provider (an LLM API, a payments or messaging API, a hosted database) must fit the type and range the provider declares: int32 fields, enums, lengths, rounding. Example: a duration forwarded with only a `typeof number` check, where Gemini wants an int32.
+   - The limit runs the other way too. A database function called over a REST or RPC layer that caps the rows it returns (PostgREST returns at most `max_rows`, 1,000 by default) must return no more rows than that cap. It matters most when the function changes rows before returning them: the rows past the cap are changed but never reach the caller. Read the function in SQL and its caller in code together; they are two layers of one contract. When a change changes what a limit counts (L1 or a fix commit), derive every bound again in the new unit.
 8. **Versions.**
    - When an upstream fix lands, raise the minimum everywhere: package.json files, the scaffold template, the lockfile.
    - Packaged code never builds paths from its source location (`import.meta.dir`, `__dirname`): they break once it is bundled or installed.

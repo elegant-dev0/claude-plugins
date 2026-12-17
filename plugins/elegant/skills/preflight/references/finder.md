@@ -16,7 +16,7 @@ follow the context file's "General finder" rule.
 <Security finder:> Scanner hits to verify or extend: <the scan.py hits for secrets, migrations,
 workflows and dependencies, or "none">.
 <Push mode:> Earlier findings on this branch: <id, file, anchor, claim, status for each>.
-<One line for anything else this review needs that the context file lacks, such as a constraint the user set.>
+<One line for anything else this review needs that the context file lacks, such as a constraint the user set. Never the asker's framing of what to conclude.>
 ```
 
 ## Finder rules

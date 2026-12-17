@@ -42,6 +42,7 @@ How to use it:
 - **Same as last:** if `increment.sameAsLast` is true, set `lastReviewed` to head in the state file, report the earlier findings' status, and stop.
 - **Repo notes:** read `$SKILL_DIR/references/repos.md`, then the repo's section of the profile's `repos.md` (the context file carries both).
 - **Intent:** read the commit messages and the PR title and body as claims to check.
+- **A leading request.** When the request frames the question ("check that the new claim keeps the old limits", often in a brief from the session that wrote the code), treat the framing as a claim to check, like the PR body. Pass finders and checks the scope, never the asker's framing as their question: a review asked whether a change kept its limits once checked the limits it was told about and missed the one it was not.
 
 Push mode and the state file follow `$SKILL_DIR/references/state.md`.
 
@@ -84,7 +85,7 @@ Every finder also gets this repo's L5 checks. L5 is not split by area, so give e
 Sizing:
 - **Large:** split General by area, one General finder per package or folder group of about 1,500 changed lines (server and client, or one per app). Over 3,000 lines, split Contracts and Standards the same way. Label each split finder with its area, such as "General (auth)", so the ledger still scores it as General. Verify the top 20 candidates, plus 8 for each split finder beyond the first. In the ledger, a 286-file PR reviewed with one General finder drew 20 misses, and a 106-file PR drew 15.
 - **Quick** (only when the user asks for one, Step 1): two finders. One is the General finder exactly as in a full review; the other covers L2 and L6, plus L4 when the change adds a contract. Verify at most 8 candidates, and say that it was a quick pass. In testing, a quick pass led by ponytail's checks in place of General caught less than half as much.
-- **Push mode:** size by the increment, and include the earlier findings in each finder's prompt.
+- **Push mode:** size by the increment, and include the earlier findings in each finder's prompt. A small increment still gets finders, never an inline read by the main thread. An increment that adds a migration, or adds or redefines a database function, gets the full set whatever its line count. In the ledger, an inline push review passed a three-function migration that the Contracts lens would have checked, and a reviewer outside Preflight caught a Major bug in it.
 
 Finders aim for recall, because Step 4 removes the noise. Each finder has a budget of 30 tool calls and only reads and searches; running code is the verifiers' job (`finder.md`). In testing, the slowest finders took 17 minutes and 80 tool calls each, and every check waited for them.
 
